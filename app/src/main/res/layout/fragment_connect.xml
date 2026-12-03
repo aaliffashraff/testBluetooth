@@ -13,7 +13,7 @@
         android:layout_width="0dp"
         android:layout_height="56dp"
         android:background="@color/navy_blue"
-        app:title="Oscilloscope"
+        app:title="Connect to device"
         app:titleTextColor="@android:color/white"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toTopOf="@id/pairedTitle"

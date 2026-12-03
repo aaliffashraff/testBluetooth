@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.core.view.isVisible
+import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -25,9 +26,15 @@ class ConnectFragment : DialogFragment() {
 
     private val discoveredAdapter = DeviceAdapter { onDeviceClick(it) }
     private val btSetup = BTSetup(this) { requireActivity() }
+    private val oscilloVm: OscilloViewModel by activityViewModels()
 
-    private fun onDeviceClick(device: BtDevice) {
-        Log.i("OSCILLO", "clic : $device")
+    private val onDeviceClick = { device: BtDevice ->
+        viewLifecycleOwner.lifecycleScope.launch {
+            if (btReady()) {
+                oscilloVm.connect(device.address)
+                dismiss()
+            }
+        }
     }
 
     override fun onCreateView(
