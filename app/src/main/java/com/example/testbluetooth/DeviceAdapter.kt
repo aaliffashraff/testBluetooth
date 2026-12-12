@@ -1,4 +1,3 @@
-
 package com.example.testbluetooth
 
 import android.view.LayoutInflater
