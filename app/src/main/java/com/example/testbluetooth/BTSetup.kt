@@ -25,18 +25,22 @@ sealed interface BTReadiness {
 }
 class BTSetup (caller: ActivityResultCaller, private val activity: () -> Activity) {
     private var pending: CompletableDeferred<Boolean>? = null
+    // Permissions nécessaires pour rechercher et communiquer avec les devices
     private val permissions = arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
 
+    // Récupère le résultat de la demande de permissions
     private val permissionLauncher = caller.registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { granted -> pending?.complete(granted.values.all { it }) }
 
+    // Récupère le résultat de la demande d'activation du Bluetooth
     private val enableLauncher = caller.registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         pending?.complete(result.resultCode == Activity.RESULT_OK)
     }
 
+    // Lance une opération et attend son résultat
     private suspend fun awaitResult(launch: () -> Unit): Boolean {
         val answer = CompletableDeferred<Boolean>().also { pending = it }
         try {
@@ -47,6 +51,7 @@ class BTSetup (caller: ActivityResultCaller, private val activity: () -> Activit
         }
     }
 
+    // Affiche une boîte de dialogue demandant une autorisation à l'utilisateur
     private suspend fun confirm(message: String, ok: String): Boolean =
         suspendCancellableCoroutine { cont ->
             val dialog = AlertDialog.Builder(activity())
@@ -57,12 +62,14 @@ class BTSetup (caller: ActivityResultCaller, private val activity: () -> Activit
             cont.invokeOnCancellation { dialog.dismiss() }
         }
 
+    // Vérifie que toutes les permissions Bluetooth sont accordées
     private fun hasPermissions(): Boolean {
         return permissions.all { permission ->
             ContextCompat.checkSelfPermission(activity(), permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
         }
     }
 
+    // Demande l'activation du Bluetooth si celui-ci est désactivé
     private suspend fun requestEnable(): Boolean{
         val adapter = activity().getSystemService(android.bluetooth.BluetoothManager::class.java).adapter
         if (adapter?.isEnabled == true) return true
@@ -81,6 +88,7 @@ class BTSetup (caller: ActivityResultCaller, private val activity: () -> Activit
             return true
         }
 
+        // Vérifie si Android permet encore d'afficher une explication
         val explain = permissions.any { ActivityCompat.shouldShowRequestPermissionRationale(activity(), it) }
 
         if (explain){
@@ -92,6 +100,7 @@ class BTSetup (caller: ActivityResultCaller, private val activity: () -> Activit
             return false
         }
 
+        // Propose à l'utilisateur d'ouvrir les paramètres de l'application
         val openSettings = confirm("Les permission Bluetooth ont été refusées. Vous pouvez les activer dans les paramètres de l'application.", "Paramètres")
 
         if(openSettings){
@@ -102,18 +111,19 @@ class BTSetup (caller: ActivityResultCaller, private val activity: () -> Activit
         return false
     }
 
+    // Vérifie successivement les conditions nécessaires à l'utilisation du Bluetooth
     suspend fun ensureReady(): BTReadiness {
 
         val adapter = activity()
             .getSystemService<BluetoothManager>()
             ?.adapter
 
-        // 1. Check if a Bluetooth adapter exists
+        // 1. Vérifie la présence d'un adaptateur Bluetooth
         if (adapter == null) {
             return BTReadiness.NoAdapter
         }
 
-        // 2. Check permissions
+        // 2. Vérifie et demande les permissions si nécessaire
         if (!hasPermissions()) {
 
             if (!requestPermissions()) {
@@ -121,7 +131,7 @@ class BTSetup (caller: ActivityResultCaller, private val activity: () -> Activit
             }
         }
 
-        // 3. Check if Bluetooth is enabled
+        // 3. Vérifie que le Bluetooth est activé
         if (!adapter.isEnabled) {
 
             if (!requestEnable()) {
@@ -129,7 +139,7 @@ class BTSetup (caller: ActivityResultCaller, private val activity: () -> Activit
             }
         }
 
-        // Everything is ready
+        // Toutes les conditions sont réunies
         return BTReadiness.Ready
     }
 

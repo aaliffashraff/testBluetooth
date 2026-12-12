@@ -22,12 +22,15 @@ class ConnectFragment : DialogFragment() {
     private var _binding: FragmentConnectBinding? = null
     private val binding get() = _binding!!
     private val connectVm: ConnectViewModel by viewModels()
-    private val pairedAdapter = DeviceAdapter { onDeviceClick(it) }
 
+    // Adaptateurs pour les listes des devices associés et détectés
+    private val pairedAdapter = DeviceAdapter { onDeviceClick(it) }
     private val discoveredAdapter = DeviceAdapter { onDeviceClick(it) }
-    private val btSetup = BTSetup(this) { requireActivity() }
+
+    private val btSetup = BTSetup(this) { requireActivity() }   // Gestionnaire des permissions et de l'état du Bluetooth
     private val oscilloVm: OscilloViewModel by activityViewModels()
 
+    // Action exécutée lorsqu'un device est sélectionné
     private val onDeviceClick = { device: BtDevice ->
         viewLifecycleOwner.lifecycleScope.launch {
             if (btReady()) {
@@ -45,17 +48,20 @@ class ConnectFragment : DialogFragment() {
         return binding.root
     }
 
+    // Libère le binding lorsque la vue du fragment est détruite
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
     }
 
+    // Définit la hauteur de la fenêtre de connexion aux deux tiers de l'écran
     override fun onStart() {
         super.onStart()
         val screenHeight = resources.displayMetrics.heightPixels
         dialog?.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, screenHeight * 2 / 3)
     }
 
+    // Vérifie que toutes les conditions nécessaires au Bluetooth sont réunies
     private suspend fun btReady(): Boolean {
 
         val message = when (btSetup.ensureReady()) {
@@ -101,12 +107,14 @@ class ConnectFragment : DialogFragment() {
 
                 connectVm.uiState.collect { state ->
 
+                    // Met à jour la liste des devices déjà associés
                     pairedAdapter.submitList(
                         state.paired.toListItems(
                             getString(R.string.no_paired_device)
                         )
                     )
 
+                    // Met à jour la liste des devices détectés
                     discoveredAdapter.submitList(
                         state.discovered.toListItems(
                             getString(R.string.no_discovered_device)
@@ -120,12 +128,14 @@ class ConnectFragment : DialogFragment() {
             }
         }
 
+        // Charge la liste des devices déjà associés au tablet
         viewLifecycleOwner.lifecycleScope.launch {
             if (btReady()) {
                 connectVm.loadPaired()
             }
         }
 
+        // Lance la recherche des devices après vérification du Bluetooth
         binding.scanButton.setOnClickListener {
 
             viewLifecycleOwner.lifecycleScope.launch {

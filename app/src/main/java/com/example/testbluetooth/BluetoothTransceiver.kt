@@ -22,46 +22,54 @@ class BluetoothTransceiver(
 ) : Transceiver {
 
     companion object {
+        // UUID standard utilisé pour les connexions Bluetooth série (SPP)
         private val SPP_UUID: UUID =
             UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     }
 
+    // Utilise le contexte de l'application pour éviter de conserver une Activity
     private val appContext = context.applicationContext
 
     private val adapter =
         appContext.getSystemService(BluetoothManager::class.java).adapter
 
+    // État interne de la connexion Bluetooth
     private val _state =
         MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
 
+    // État accessible en lecture seule par les autres classes
     override val state: StateFlow<ConnectionState> =
         _state.asStateFlow()
 
+    // Socket utilisé pour établir la connexion avec le périphérique
     @Volatile
     private var socket: BluetoothSocket? = null
 
     private val outgoing = Channel<ByteArray>(capacity = 32, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
+    // Coroutine chargée de transmettre les données
     private var writer: Job? = null
 
     override suspend fun connect(address: String) {
         _state.value = ConnectionState.Connecting
 
         try {
+            // Effectue les opérations bloquantes sur le thread d'entrée-sortie
             withContext(Dispatchers.IO) {
                 if (androidx.core.content.ContextCompat.checkSelfPermission(appContext, android.Manifest.permission.BLUETOOTH_SCAN) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 ) {
                     adapter.cancelDiscovery()
                 }
 
-                val device = adapter.getRemoteDevice(address)
+                val device = adapter.getRemoteDevice(address)   // Récupère le périphérique à partir de son adresse MAC
 
+                // Crée un socket RFCOMM utilisant le profil SPP
                 val newSocket =
                     device.createRfcommSocketToServiceRecord(SPP_UUID)
 
                 socket = newSocket
 
-                newSocket.connect()
+                newSocket.connect() // Tente d'établir la connexion
             }
 
             _state.value = ConnectionState.Connected
@@ -77,6 +85,7 @@ class BluetoothTransceiver(
         }
     }
 
+    // Ferme la connexion et arrête l'envoi des données
     override fun disconnect() {
         stopWriter()
 
@@ -91,6 +100,7 @@ class BluetoothTransceiver(
 
     override fun send(data: ByteArray) { outgoing.trySend(data) }
 
+    // Démarre la coroutine chargée d'envoyer les trames
     private fun startWriter() {
         val currentSocket = socket ?: return
 
@@ -112,12 +122,13 @@ class BluetoothTransceiver(
         }
     }
 
+    // Arrête la coroutine d'écriture et vide les messages en attente
     private fun stopWriter() {
         writer?.cancel()
         writer = null
 
         while (outgoing.tryReceive().isSuccess) {
-            // Empty the channel
+            // Vide la file d'attente
         }
     }
 }

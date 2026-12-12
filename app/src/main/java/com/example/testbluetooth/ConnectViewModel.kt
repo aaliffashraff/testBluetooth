@@ -23,9 +23,11 @@ class ConnectViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // Démarre la recherche des devices Bluetooth
     fun startDiscovery() {
 
-        scanJob?.cancel()
+        scanJob?.cancel()   // Annule une éventuelle recherche précédente
+
         scanJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(discovered = emptyList(), scanning = true, searched = true)
@@ -35,6 +37,7 @@ class ConnectViewModel(app: Application) : AndroidViewModel(app) {
                 discovery.discover().collect { device ->
 
                     _uiState.update { s ->
+                        // Évite d'ajouter plusieurs fois le même périphérique
                         if (device in s.discovered) {
                             s
                         } else {
@@ -46,6 +49,7 @@ class ConnectViewModel(app: Application) : AndroidViewModel(app) {
                 }
 
             } finally {
+                // Indique que la recherche est terminée ou interrompue
                 _uiState.update {
                     it.copy(scanning = false)
                 }

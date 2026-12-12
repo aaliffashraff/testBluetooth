@@ -28,11 +28,16 @@ class OscilloViewModel(app: Application) : AndroidViewModel(app) {
 
     val state: StateFlow<ConnectionState> = oscillo.state
 
-    private val _alpha = MutableStateFlow(0.5f)
+    // Valeur interne du Slider, initialisée à 0
+    private val _alpha = MutableStateFlow(0f)
     val alpha: StateFlow<Float> = _alpha.asStateFlow()
 
+    // Met à jour la valeur du Slider
     fun onAlphaChanged(value: Float) { _alpha.value = value }
+    // Lance la connexion dans une coroutine
     fun connect(address: String) { viewModelScope.launch { oscillo.connect(address) } }
+
+    // Déconnecte
     fun disconnect() { oscillo.disconnect() }
 
     override fun onCleared() {
@@ -47,27 +52,27 @@ class OscilloViewModel(app: Application) : AndroidViewModel(app) {
 
                     if (connectionState == ConnectionState.Connected) {
 
+                        // Émet la valeur actuelle dès la connexion
+                        // puis observe les changements suivants du Slider
                         flow {
-                            // Send the current value when connected
                             emit(_alpha.value)
-
-                            // Observe subsequent changes
                             emitAll(_alpha.drop(1))
                         }
-                            .map { (it * 100).roundToInt() }
-                            .distinctUntilChanged()
-                            .sample(50.milliseconds)
+                            .map { (it * 100).roundToInt() }    // Convertit la valeur du Slider en pourcentage entier
+                            .distinctUntilChanged()             // Évite d'envoyer plusieurs fois la même valeur
+                            .sample(50.milliseconds)    // Limite la fréquence des commandes à une émission toutes les 50 m
 
                     } else {
                         emptyFlow<Int>()
                     }
                 }
+                // Transmet chaque valeur filtrée à l'OscilloManager
                 .onEach { dutyCycle ->
                     oscillo.setCalibrationDutyCycle(
                         dutyCycle / 100f
                     )
                 }
-                .collect()
+                .collect()  // Démarre la collecte du flux
         }
     }
 }

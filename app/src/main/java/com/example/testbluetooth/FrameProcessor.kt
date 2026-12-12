@@ -2,10 +2,12 @@ package com.example.testbluetooth
 
 object FrameProcessor {
 
+    // Constantes définissant le début, la fin et le caractère d'échappement
     private const val HEADER = 0x05
     private const val TAIL = 0x04
     private const val ESC = 0x06
 
+    // Transforme les données utiles en une trame complète
     fun toFrame(payload: ByteArray): ByteArray {
 
         val length = payload.size
@@ -19,6 +21,7 @@ object FrameProcessor {
             sum += b.toInt() and 0xFF
         }
 
+        // Calcule l'octet de contrôle par complément à deux
         val control = (-sum) and 0xFF
         val body = mutableListOf<Int>()
 
@@ -35,8 +38,10 @@ object FrameProcessor {
 
         result.add(HEADER.toByte())
 
+        // Parcourt le contenu afin de traiter les caractères réservés
         for (value in body) {
 
+            // Échappe les octets pouvant être confondus avec les délimiteurs
             if (value == 0x04 || value == 0x05 || value == 0x06) {
                 result.add(ESC.toByte())
                 result.add((value + ESC).toByte())
@@ -47,6 +52,7 @@ object FrameProcessor {
 
         result.add(TAIL.toByte())
 
+        // Convertit la liste en tableau d'octets
         return result.toByteArray()
     }
 }

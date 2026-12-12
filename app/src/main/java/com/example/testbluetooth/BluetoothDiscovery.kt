@@ -20,6 +20,7 @@ class BluetoothDiscovery(private val context: Context) {
 
     private val adapter = context.getSystemService<BluetoothManager>()?.adapter
 
+    // Retourne la liste des devices déjà associés au téléphone
     @SuppressLint("MissingPermission")
     fun pairedDevices(): List<BtDevice> {
         return adapter?.bondedDevices?.map { device ->
@@ -30,12 +31,14 @@ class BluetoothDiscovery(private val context: Context) {
         } ?: emptyList()
     }
 
+    // Recherche les devices à proximité et émet chaque device détecté
     @SuppressLint("MissingPermission")
     fun discover(): Flow<BtDevice> = callbackFlow {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
 
                 when (intent.action) {
+                    // Un nouveau device Bluetooth a été détecté
                     BluetoothDevice.ACTION_FOUND -> {
                         val device = IntentCompat.getParcelableExtra(
                             intent,
@@ -43,6 +46,7 @@ class BluetoothDiscovery(private val context: Context) {
                             BluetoothDevice::class.java
                         )
 
+                        // Transmet les informations du périphérique au Flow
                         if (device != null) {
                             trySend(
                                 BtDevice(
@@ -73,6 +77,8 @@ class BluetoothDiscovery(private val context: Context) {
         )
 
         adapter?.startDiscovery()
+
+        // Nettoie les ressources lorsque le Flow est fermé ou annulé
         awaitClose {
             Log.i("OSCILLO", "awaitClose")
 

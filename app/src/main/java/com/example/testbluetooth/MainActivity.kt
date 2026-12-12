@@ -14,26 +14,31 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
-import kotlin.collections.getValue
 
 class MainActivity : AppCompatActivity() {
+    // Binding permettant d'accéder aux éléments de l'interface
     private lateinit var binding: ActivityMainBinding
+    // ViewModel partagé avec les autres composants de l'application
     private val viewModel: OscilloViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        // Transmet la nouvelle valeur du Slider au ViewModel
         binding.slider.onValueChange = { value ->
             viewModel.onAlphaChanged(value)
             binding.valueText.text = value.toString()
         }
-        enableEdgeToEdge()
+        enableEdgeToEdge()  // Permet d'utiliser toute la surface de l'écran
+
+        // Adapte les marges de l'interface aux barres système Android
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
             insets
         }
+
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
 
